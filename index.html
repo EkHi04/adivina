@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Adivina la foto</title>
+<meta name="claude:search" content="Juego que convierte una foto en un nonograma, un puzle de cuadrícula con pistas de números. Se sube una foto, se ajusta el encuadre, se añade un mensaje secreto y se comparte con un código. Al resolverlo aparece la imagen. También llamado picross, hanjie o griddler.">
+<meta name="description" content="Resuelve el puzle y descubre quién se esconde en la foto.">
+<meta property="og:title" content="¿Adivinas quién es?">
+<meta property="og:description" content="Resuelve el puzle y descubre la foto y el mensaje secreto.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff9ec4,#2a0f2b);--on:light-dark(#2a0f2b,#ffe3ef);--card:light-dark(#fff,#3b1a3d);--cell:light-dark(#fff,#4b254d);--line:light-dark(#d9bccb,#75496f);--ink:light-dark(#2a0f2b,#ffe3ef);--soft:light-dark(#ffe3ef,#52294f);--blue:#2b3cff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:auto;padding:22px 16px 48px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:clamp(32px,9vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:24px;line-height:1.15;margin:0;font-weight:800}p{margin:0}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;min-height:48px;border-radius:16px;padding:0 16px;font-weight:700;background:var(--card);color:var(--ink)}
+button:disabled{opacity:.45}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+[aria-pressed=true],.main{background:var(--blue);color:#fff}
+.card{background:var(--card);color:var(--ink);border-radius:24px;padding:16px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.card button:not(.main,[aria-pressed=true]){background:var(--soft)}
+#board{display:grid;touch-action:none;user-select:none;-webkit-user-select:none;width:max-content;margin:auto}
+#board button{min-height:0;border-radius:0;padding:0;background:var(--cell);border:solid var(--line);border-width:0 1px 1px 0;display:grid;place-items:center;pointer-events:none}
+#board .r5{border-right:2px solid var(--ink)}#board .b5{border-bottom:2px solid var(--ink)}
+#board .t{border-top:2px solid var(--ink)}#board .l{border-left:2px solid var(--ink)}
+#board button.go{background:#ffd23f;animation:go 1s infinite alternate}@keyframes go{to{background:#fff3c0}}
+.now{background:#ffd23f;color:#2a0f2b;border-radius:8px}.big{font-size:20px;font-weight:700;line-height:1.35}
+#board button.on{box-shadow:inset 0 0 0 1px var(--ink)}#board button.gift{box-shadow:inset 0 0 0 2px var(--blue)}
+#board button.no::after{content:"";width:34%;height:34%;border-radius:50%;background:var(--line)}
+#board button.giftno::after{background:var(--blue)}
+#board button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px;z-index:1}
+.cr,.cc{display:flex;font-weight:500;line-height:1;gap:1px}.cr{justify-content:flex-end;align-items:center;padding-right:5px}.cc{flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:4px}
+.cr span{min-width:1.05em;text-align:center}.ok{opacity:.35}
+canvas{display:block;width:100%;border-radius:16px;image-rendering:pixelated;background:var(--soft)}
+#photo{touch-action:none;cursor:grab;image-rendering:auto}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:14px}
+label{display:grid;gap:4px;font-weight:500}
+input[type=range]{width:100%;height:34px;accent-color:var(--blue);margin:0}
+input[type=text],textarea{width:100%;border:2px solid var(--line);border-radius:14px;background:var(--soft);padding:11px;font-weight:400;font-size:16px}
+textarea{resize:none;height:76px}
+.file{display:grid;place-items:center;min-height:52px;border-radius:16px;background:var(--blue);color:#fff;font-weight:700;cursor:pointer;text-align:center}.file:focus-within{outline:3px solid var(--on);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#win canvas{max-width:340px;margin:auto;animation:pop .5s}@keyframes pop{from{transform:scale(.6) rotate(-6deg);opacity:0}}
+#msg{font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere}#ans{overflow-wrap:anywhere}
+#toast{position:fixed;left:16px;right:16px;bottom:18px;max-width:528px;margin:auto;background:var(--blue);color:#fff;border-radius:16px;padding:14px 16px;font-weight:500}
+@media(prefers-reduced-motion:reduce){#win canvas,#board button.go{animation:none}}
+</style></head><body>
+<main>
+<h1>Adivina la foto</h1>
+<div class="row"><button id="tabPlay">Jugar</button><button id="tabMake">Crear con mi foto</button></div>
+
+<section id="play" class="card">
+<div id="game" class="card" style="padding:0">
+<p id="intro" aria-live="polite"></p>
+<div id="board" role="group" aria-label="Cuadrícula del puzle"></div>
+<div id="tools" class="card" style="padding:0"><div class="row"><button id="pen">Pintar</button><button id="dot">Descartar</button></div>
+<div class="row"><button id="undo">Deshacer</button><button id="hint">Pista</button><button id="clear">Vaciar</button></div>
+<button id="teach">Enséñame a jugar</button></div>
+<button id="skip" hidden>Ya sé jugar</button>
+</div>
+<div id="win" class="card" style="padding:0" hidden>
+<h2 id="ans"></h2><canvas id="pic" width="480" height="480" role="img" aria-label="Imagen descubierta"></canvas>
+<p id="msg"></p><p id="time"></p>
+<button class="main" id="next" hidden>Ahora uno de verdad</button><button class="main" id="mine">Crear el mío</button><button id="again">Jugar otra vez</button>
+</div></section>
+
+<section id="make" class="card" hidden>
+<label class="file"><span>Elegir una foto</span><input type="file" id="file" accept="image/*"></label>
+<p id="how" role="status">La foto no sale de tu móvil.</p>
+<div class="two"><div><canvas id="photo" width="320" height="320" role="img" aria-label="Tu foto. Arrastra para encuadrar"></canvas>Toca para añadir o quitar. Arrastra para mover</div><div><canvas id="prev" width="320" height="320" role="img" aria-label="Así queda el puzle"></canvas><span id="info"></span></div></div>
+<div class="row" id="sizes"></div>
+<div class="row" id="modes"><button data-w="1" aria-pressed="true">Figura entera</button><button data-w="" aria-pressed="false">Solo lo oscuro</button></div>
+<label>Acercar<input type="range" id="zoom" min="1" max="8" step="0.05" value="1"></label>
+<label>Cuánto se pinta<input type="range" id="dark" min="-0.35" max="0.35" step="0.01" value="0"></label>
+<label id="detailBox" hidden>Resaltar detalles<input type="range" id="detail" min="0" max="4" step="0.1" value="0.6"></label>
+<button id="inv" aria-pressed="false">Pintar lo contrario</button>
+<label>¿Quién o qué es?<input type="text" id="name" maxlength="40" placeholder="Por ejemplo, Toby"></label>
+<label>Mensaje secreto al resolverlo<textarea id="note" maxlength="140" placeholder="¡Feliz cumpleaños!"></textarea></label>
+<button class="main" id="share"></button><button id="try">Probarlo yo</button>
+</section>
+
+<section class="card" id="codeBox"><label>¿Te han pasado un código?<input type="text" id="code" autocomplete="off" placeholder="Pégalo aquí"></label><button id="open">Abrir puzle</button></section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script>{
+// <logica>
+// Pistas de una línea: longitudes de los grupos pintados.
+const clues=l=>{const r=[];let n=0;for(const x of l){if(x)n++;else if(n){r.push(n);n=0}}if(n)r.push(n);return r};
+// Deduce una línea. Estados: 0 desconocida, 1 pintada, 2 vacía. Devuelve la línea con lo que es seguro, o null si es imposible.
+function solveLine(c,l){
+const n=l.length,k=c.length,W=k+1,f=new Uint8Array((n+1)*W),b=new Uint8Array((n+1)*W),run=new Int16Array(n+1);
+for(let i=0;i<n;i++)run[i+1]=l[i]==2?0:run[i]+1;
+const fits=(i,j)=>run[i+c[j]]>=c[j]; // el grupo j cabe empezando en i
+f[0]=1;
+for(let i=1;i<=n;i++)for(let j=0;j<=k;j++){
+if(l[i-1]!=1&&f[(i-1)*W+j])f[i*W+j]=1;
+if(j){const s=i-c[j-1];if(s>=0&&fits(s,j-1)&&(s==0?j==1:l[s-1]!=1&&f[(s-1)*W+j-1]))f[i*W+j]=1}}
+b[n*W+k]=1;
+for(let i=n-1;i>=0;i--)for(let j=0;j<=k;j++){
+if(l[i]!=1&&b[(i+1)*W+j])b[i*W+j]=1;
+if(j<k){const e=i+c[j];if(e<=n&&fits(i,j)&&(e==n?j==k-1:l[e]!=1&&b[(e+1)*W+j+1]))b[i*W+j]=1}}
+if(!b[0])return null;
+const on=new Int16Array(n+1),off=new Uint8Array(n);
+for(let i=0;i<n;i++)for(let j=0;j<=k;j++){
+if(l[i]!=1&&f[i*W+j]&&b[(i+1)*W+j])off[i]=1;
+if(j<k){const e=i+c[j];if(e<=n&&fits(i,j)&&(i==0?j==0:l[i-1]!=1&&f[(i-1)*W+j])&&(e==n?j==k-1:l[e]!=1&&b[(e+1)*W+j+1])){on[i]++;on[e]--}}}
+let s=0;return l.map((x,i)=>{s+=on[i];return s&&off[i]?x:s?1:2});
+}
+// Resuelve por lógica; cuando se atasca, regala una casilla. Así cualquier foto da un puzle con solución única.
+function gifts(g,n){
+const R=[],C=[],s=Array(n*n).fill(0),out=[];
+for(let i=0;i<n;i++){R.push(clues(g.slice(i*n,i*n+n)));C.push(clues(Array.from({length:n},(_,y)=>g[y*n+i])))}
+for(;;){
+for(let ch=true;ch;){ch=false;for(let i=0;i<2*n;i++){
+const at=j=>i<n?i*n+j:j*n+i-n,r=solveLine(i<n?R[i]:C[i-n],Array.from({length:n},(_,j)=>s[at(j)]));
+r.forEach((x,j)=>{if(x&&!s[at(j)]){s[at(j)]=x;ch=true}})}}
+let best=-1,sc=-1;
+for(let i=0;i<n*n;i++)if(!s[i]){const x=i%n,y=i/n|0;let q=g[i]?.5:0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+a,Y=y+b;if(X>=0&&Y>=0&&X<n&&Y<n&&!s[Y*n+X])q++}if(q>sc){sc=q;best=i}}
+if(best<0)return{R,C,out,solved:s};
+s[best]=g[best]?1:2;out.push(best)}
+}
+const TON=48;
+function encode(p){
+const t=new TextEncoder().encode(p.name+'\n'+p.note),b=[3,p.n,...p.pal];
+for(const[v,w]of[[p.g,1],[p.tones,4]])for(let i=0;i<v.length;i+=8/w){let x=0;for(let k=0;k<8/w;k++)x|=(v[i+k]||0)<<(k*w);b.push(x)}
+b.push(...t);return 'p-'+btoa(String.fromCharCode(...b)).replace(/\+/g,'.').replace(/\//g,'_').replace(/=/g,'')+'-fin'; // WhatsApp recorta los puntos finales de un enlace
+}
+function decode(c){try{
+const m=/p-([\w.]{40,3000})/.exec(c);if(!m)return null;
+const b=Uint8Array.from(atob(m[1].replace(/\./g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0)),n=b[1];
+if(b[0]!=3||![10,15,20].includes(n))return null;
+const pal=[...b.slice(2,50)];let o=50;const read=(len,w)=>{const v=Array.from({length:len},(_,i)=>b[o+(i*w>>3)]>>(i*w%8)&(1<<w)-1);o+=Math.ceil(len*w/8);return v};
+const g=read(n*n,1),tones=read(TON*TON,4);if(o>b.length||!g.includes(1))return null;
+const[name='',...r]=new TextDecoder().decode(b.slice(o)).split('\n');
+return{n,g,tones,pal,name:name.slice(0,40),note:r.join('\n').slice(0,140)}}catch{return null}}
+// Umbral de Otsu: separa claros y oscuros según la propia foto.
+function otsu(v){const h=Array(64).fill(0);v.forEach(x=>h[Math.max(0,Math.min(63,x*64|0))]++);let best=0,t=.5,w=0,s=0;const all=h.reduce((a,c,i)=>a+c*i,0),N=v.length;
+for(let i=0;i<63;i++){w+=h[i];s+=h[i]*i;if(!w||w==N)continue;const d=s/w-(all-s)/(N-w),q=w*(N-w)*d*d;if(q>best){best=q;t=(i+1)/64}}return t}
+// Reduce una imagen gris S×S a n×n, realzando cada zona frente a su entorno.
+function shrink(v,S,n,k){
+const I=new Float64Array((S+1)*(S+1));for(let y=0;y<S;y++)for(let x=0,r=0;x<S;x++){r+=v[y*S+x];I[(y+1)*(S+1)+x+1]=I[y*(S+1)+x+1]+r}
+const avg=(x0,y0,x1,y1)=>{x0=Math.max(0,Math.round(x0));y0=Math.max(0,Math.round(y0));x1=Math.min(S,Math.round(x1));y1=Math.min(S,Math.round(y1));const q=(x,y)=>I[y*(S+1)+x];return(q(x1,y1)-q(x0,y1)-q(x1,y0)+q(x0,y0))/((x1-x0)*(y1-y0))};
+const c=S/n,r=S*.16;return Array.from({length:n*n},(_,i)=>{const x=i%n*c,y=(i/n|0)*c,a=avg(x,y,x+c,y+c);return a+k*(a-avg(x-r,y-r,x+c+r,y+c+r))})}
+// Valor 0-1 por píxel según el eje de color que más varía en la foto: separa rojo de verde aunque sean igual de claros.
+function contrast(d,S){
+const N=S*S,q=[0,1,2].map(()=>new Float32Array(N));
+for(let i=0;i<N;i++){const R=d[i*4]/255,G=d[i*4+1]/255,B=d[i*4+2]/255;q[0][i]=.3*R+.59*G+.11*B;q[1][i]=R-G;q[2][i]=(R+G)/2-B}
+const m=q.map(c=>c.reduce((x,y)=>x+y,0)/N),C=q.map((x,i)=>q.map((y,j)=>{let t=0;for(let k=0;k<N;k+=7)t+=(x[k]-m[i])*(y[k]-m[j]);return t}));
+let e=[1,.1,.1];for(let k=0;k<40;k++){const w=C.map(f=>f[0]*e[0]+f[1]*e[1]+f[2]*e[2]),l=Math.hypot(...w);if(l<1e-9)break;e=w.map(x=>x/l)}
+const v=new Float32Array(N);for(let i=0;i<N;i++)v[i]=q[0][i]*e[0]+q[1][i]*e[1]+q[2][i]*e[2];
+// Se pinta lo oscuro; si la luz no distingue nada, se pinta lo que hay en el centro.
+let flip=e[0]<0;if(Math.abs(e[0])<.3){let c=0,n=0,t=0;for(let i=0;i<N;i++){t+=v[i];const x=i%S/S,y=i/N;if(x>.3&&x<.7&&y>.3&&y<.7){c+=v[i];n++}}flip=c/n>t/N}
+let lo=1/0,hi=-1/0;for(const x of v){if(x<lo)lo=x;if(x>hi)hi=x}
+const z=hi-lo<.02?0:1/(hi-lo);return v.map(x=>z?flip?(hi-x)*z:(x-lo)*z:.5)}
+// Reduce la foto a 16 colores (k-medias, empezando por los colores más alejados entre sí).
+function palette(px){
+const D=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,c=[px[0]],far=px.map(()=>1/0);
+while(c.length<16){let k=0;px.forEach((p,i)=>{far[i]=Math.min(far[i],D(p,c.at(-1)));if(far[i]>far[k])k=i});c.push(px[k])}
+let tones;for(let t=0;t<8;t++){tones=px.map(p=>{let k=0;for(let j=1;j<16;j++)if(D(p,c[j])<D(p,c[k]))k=j;return k});
+const a=c.map(()=>[0,0,0,0]);px.forEach((p,i)=>{const w=a[tones[i]];w[0]+=p[0];w[1]+=p[1];w[2]+=p[2];w[3]++});a.forEach((w,j)=>{if(w[3])c[j]=w.slice(0,3).map(x=>x/w[3])})}
+return{tones,pal:c.flat().map(Math.round)}}
+const rgb=(p,k)=>`rgb(${p.pal.slice(k*3,k*3+3)})`;
+// Color de cada casilla: el que más se repite, con más peso si destaca de su entorno (ojos, boca) y casi ninguno si es del fondo.
+const colors=p=>{const n=p.n,q=k=>p.pal.slice(k*3,k*3+3),hit=p.g.map((_,i)=>Array.from({length:16},(_,j)=>p.tones[Math.floor(((i/n|0)+((j>>2)+.5)/4)/n*TON)*TON+Math.floor((i%n+(j%4+.5)/4)/n*TON)]));
+const mean=hit.map(h=>[0,1,2].map(c=>h.reduce((t,k)=>t+q(k)[c],0)/16));
+return hit.map((h,i)=>{const x=i%n,y=i/n|0,m=[0,0,0],u=[0,0,0];let N=0,U=0;for(let Y=Math.max(0,y-1);Y<=Math.min(n-1,y+1);Y++)for(let X=Math.max(0,x-1);X<=Math.min(n-1,x+1);X++){const j=Y*n+X;if(j==i)continue;if(p.g[j]){N++;m.forEach((_,c)=>m[c]+=mean[j][c])}else{U++;u.forEach((_,c)=>u[c]+=mean[j][c])}}
+const far=(k,a,t)=>Math.hypot(...q(k).map((v,c)=>v-a[c]/t));
+const w={};let best=h[0];for(const k of h){const d=N?far(k,m,N):0;w[k]=(w[k]||0)+(N&&U&&far(k,u,U)<d?.05:1+d/70);if(w[k]>w[best])best=k}return rgb(p,best)})};
+// Separa a la persona u objeto del fondo. Parte de que los bordes de arriba y los lados son fondo y el centro no,
+// aprende los colores de cada parte y va corrigiendo, con las zonas vecinas tirando unas de otras.
+// shortcut: solo mira colores; si el fondo se parece a la persona falla. Para eso haría falta un modelo de segmentación.
+function subject(d,S){
+const M=64,ch=[0,1,2].map(c=>shrink(Float32Array.from({length:S*S},(_,i)=>Math.sqrt(d[i*4+c]/255)),S,M,0));
+const px=ch[0].map((R,i)=>{const G=ch[1][i],B=ch[2][i];return[.3*R+.59*G+.11*B,(R-G)*1.6,((R+G)/2-B)*1.2]});
+const D=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+const edge=px.map((_,i)=>{const x=i%M,y=i/M|0;return y<3||(y<M*.7&&(x<3||x>=M-3))});
+const away=(i)=>{const x=(i%M+.5)/M-.5,y=((i/M|0)+.5)/M-.55;return x*x+y*y*.6};
+const model=v=>{const K=Math.min(7,v.length),c=[v[v.length>>1]],far=v.map(()=>1/0);
+while(c.length<K){let k=0;v.forEach((p,i)=>{far[i]=Math.min(far[i],D(p,c.at(-1)));if(far[i]>far[k])k=i});c.push(v[k])}
+let w;for(let t=0;t<5;t++){w=c.map(()=>[0,0,0,0]);for(const p of v){let k=0;for(let j=1;j<K;j++)if(D(p,c[j])<D(p,c[k]))k=j;const a=w[k];a[0]+=p[0];a[1]+=p[1];a[2]+=p[2];a[3]++}w.forEach((a,j)=>{if(a[3])c[j]=[a[0]/a[3],a[1]/a[3],a[2]/a[3]]})}
+// Un color raro en esta parte cuenta como más lejano.
+return p=>{let m=1/0;c.forEach((q,j)=>{if(w[j][3])m=Math.min(m,D(p,q)*60-.35*Math.log(w[j][3]/v.length))});return m}};
+// Primera idea: es figura lo que no se parece a los bordes, y más si está en el centro.
+const E=model(px.filter((_,i)=>edge[i])),e=px.map((p,i)=>Math.sqrt(Math.max(0,E(p)))*(1.3-2*away(i))),hi=Math.max(...e)||1,cut=otsu(e.map(x=>x/hi))*hi*.8;
+let lab=e.map((x,i)=>x>cut&&!edge[i]?1:0);
+let f;for(let t=0;t<5;t++){
+const on=px.filter((_,i)=>lab[i]),off=px.filter((_,i)=>edge[i]||!lab[i]);if(on.length<40||off.length<40)return null;
+const F=model(on),B=model(off);f=px.map((p,i)=>F(p)-B(p)+(edge[i]?.8:0)+away(i)*1.5-.15);
+for(let k=0;k<4;k++){const g=f.slice();for(let i=0;i<g.length;i++){const x=i%M,y=i/M|0;let a=0,n=0;for(let Y=Math.max(0,y-1);Y<=Math.min(M-1,y+1);Y++)for(let X=Math.max(0,x-1);X<=Math.min(M-1,x+1);X++){const j=Y*M+X,w=Math.exp(-D(px[i],px[j])*40);a+=g[j]*w;n+=w}f[i]=a/n}}
+lab=f.map(x=>x<0?1:0)}
+const v=new Float32Array(S*S);for(let i=0;i<v.length;i++)v[i]=.5+Math.atan(f[((i/S|0)*M/S|0)*M+(i%S*M/S|0)]*2)/Math.PI;return v}
+function build(d,S,n,o){
+let a,t,whole=o.whole&&(o.mask||subject(d,S));
+if(whole){a=shrink(whole,S,n,0);t=.5;const f=a.filter(x=>x<t).length/a.length;if(f<(o.mask?.01:.1)||f>(o.mask?.97:.85))whole=null}
+if(!whole){a=shrink(contrast(d,S),S,n,o.detail);t=otsu(a)}
+t+=o.inv?-o.dark:o.dark;let g=a.map(x=>+((x<t)!=o.inv));
+// En figura entera, fuera las casillas sueltas.
+if(whole)g=g.map((x,i)=>+(x&&((i%n&&g[i-1])||(i%n<n-1&&g[i+1])||g[i-n]||g[i+n])?1:0));
+const ch=[0,1,2].map(c=>shrink(Float32Array.from({length:S*S},(_,i)=>d[i*4+c]),S,TON,.15));
+return{n,g,...palette(ch[0].map((x,i)=>[x,ch[1][i],ch[2][i]].map(y=>Math.max(0,Math.min(255,y)))))}}
+// Recuadro (0-1) que ocupa la figura, o null si no está claro.
+function box(d,S){const v=subject(d,S);if(!v)return null;const X=[],Y=[];for(let i=0;i<v.length;i+=3)if(v[i]<.5){X.push(i%S/S);Y.push(i/S/S)}
+const f=X.length*3/v.length;if(f<.02||f>.8)return null;X.sort((a,b)=>a-b);const at=(a,q)=>a[a.length*q|0];
+const x0=at(X,.015),x1=at(X,.985),y0=at(Y,.015),y1=at(Y,.985);return{x:(x0+x1)/2,y:(y0+y1)/2,side:Math.min(1,Math.max(x1-x0,y1-y0)*1.16)}}
+// </logica>
+const $=i=>document.getElementById(i),S=320,ctx=(c,o)=>$(c).getContext('2d',o);
+let P,st,marks,hist=[],mode=1,t0,done,cur=0,made,timer;
+const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3500)};
+
+// --- Foto ---
+const opt={whole:true,n:20,inv:false,zoom:1,cx:.5,cy:.5};
+function demo(){const c=document.createElement('canvas');c.width=c.height=600;const x=c.getContext('2d'),f=(col,fn)=>{x.fillStyle=col;x.beginPath();fn();x.fill()},e=(a,b,r,s=r)=>x.ellipse(a,b,r,s,0,0,7);
+x.fillStyle='#f6dfb8';x.fillRect(0,0,600,600);f('#3a2b3c',()=>{x.moveTo(110,270);x.lineTo(120,60);x.lineTo(270,160);x.lineTo(330,160);x.lineTo(480,60);x.lineTo(490,270)});f('#3a2b3c',()=>e(300,320,200,180));f('#3a2b3c',()=>e(300,620,190,170));
+f('#d98fa0',()=>{x.moveTo(150,170);x.lineTo(152,115);x.lineTo(205,155)});f('#d98fa0',()=>{x.moveTo(450,170);x.lineTo(448,115);x.lineTo(395,155)});
+f('#f7e45c',()=>e(218,300,46,42));f('#f7e45c',()=>e(382,300,46,42));f('#111',()=>e(218,300,13,36));f('#111',()=>e(382,300,13,36));f('#f3ece6',()=>e(300,410,78,52));f('#d06a80',()=>e(300,382,24,16));return c}
+let img=demo();
+const size=()=>{const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;return{w,h,s:Math.min(w,h)/opt.zoom}};
+// --- Detector: modelo de Google (MediaPipe Magic Touch) que recorta lo que se toca. Funciona en el propio móvil. ---
+let seg,segTry,shot,mask,maskC;
+const say=t=>$('how').textContent=t,HINT='Toca en la foto lo que falte para añadirlo, o lo que sobre para quitarlo.';
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),pause=()=>new Promise(r=>setTimeout(r,40));
+function loadSeg(){return segTry||=(async()=>{try{
+say('Preparando el detector. La primera vez tarda un poco (23 MB)…');const u=f=>new URL('vision/'+f,document.baseURI).href;
+const[m,b64]=await Promise.all([import(u('vision_bundle.mjs')),fetch(u('magic_touch.json')).then(r=>r.json())]);
+seg=await m.InteractiveSegmenterLegacy.createFromOptions({wasmLoaderPath:u('vision_wasm_internal.js'),wasmBinaryPath:u('vision_wasm_internal.wasm')},{baseOptions:{modelAssetBuffer:Uint8Array.from(atob(b64),c=>c.charCodeAt(0))},outputConfidenceMasks:true,outputCategoryMask:false});
+if(shot)await auto();else say('Detector listo. Elige una foto; no sale de tu móvil.')
+}catch(e){console.error(e);say('Uso el detector sencillo: mejor fotos con el fondo liso. La foto no sale de tu móvil.')}})()}
+function cut(x,y){const r=seg.segment(shot,{keypoint:{x,y}}),m=r.confidenceMasks.at(-1),o={w:m.width,h:m.height,a:m.getAsFloat32Array().slice()};r.close();return o}
+const area=m=>m.a.reduce((t,x)=>t+(x>.5),0)/m.a.length;
+function setMask(m){mask=m;maskC=null;if(!m)return;maskC=canvas(m.w,m.h);const c=maskC.getContext('2d'),D=c.createImageData(m.w,m.h);m.a.forEach((x,i)=>D.data[i*4+3]=x*255);c.putImageData(D,0,0)}
+// Prueba varios puntos del centro y se queda con la figura más grande que no se sale por arriba ni por los lados.
+async function auto(){
+say('Buscando la figura…');await pause();const now=shot;let best,sc=.01;
+for(const[x,y]of[[.5,.5],[.5,.3],[.5,.7],[.35,.5],[.65,.5]]){const m=cut(x,y),f=area(m);let e=0;for(let i=0;i<m.w;i++)e+=m.a[i]>.5;for(let i=0;i<m.h*.6|0;i++)e+=(m.a[i*m.w]>.5)+(m.a[(i+1)*m.w-1]>.5);
+const q=f*(1-2.5*e/(m.w+1.2*m.h));if(f<.85&&q>sc){sc=q;best=m}await pause();if(now!=shot)return}
+setMask(best);if(best)frame();say(best?HINT:'No encuentro la figura. Tócala en la foto.');redraw()}
+async function touch(x,y){
+if(!seg||!shot)return;say('Recortando…');await pause();const m=cut(x,y);
+if(mask){const on=mask.a[Math.min(m.h-1,y*m.h|0)*m.w+Math.min(m.w-1,x*m.w|0)]>.5,k={...mask,a:mask.a.map((v,i)=>on?Math.min(v,1-m.a[i]):Math.max(v,m.a[i]))};setMask(on&&area(k)<area(mask)*.08?m:k)}else setMask(m);
+say(HINT);redraw()}
+// Encuadra la figura recortada; si no cabe entera, deja ver la parte de arriba.
+function frame(){const m=mask,X=[],Y=[];m.a.forEach((v,i)=>{if(v>.5){X.push(i%m.w/m.w);Y.push((i/m.w|0)/m.h)}});if(!X.length)return;X.sort((a,b)=>a-b);
+const at=(a,q)=>a[a.length*q|0],w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,x0=at(X,.005)*w,x1=at(X,.995)*w,y0=at(Y,.005)*h,y1=at(Y,.995)*h,side=Math.max(x1-x0,y1-y0)*1.1,s=Math.min(side,w,h);
+opt.zoom=Math.min(8,Math.min(w,h)/s);opt.cx=(x0+x1)/2/w;opt.cy=(side>s?y0-s*.05+s/2:(y0+y1)/2)/h;$('zoom').value=opt.zoom}
+let job;const redraw=()=>{cancelAnimationFrame(job);job=requestAnimationFrame(render)};
+function render(){
+const{w,h,s}=size();opt.cx=Math.min(1-s/2/w,Math.max(s/2/w,opt.cx));opt.cy=Math.min(1-s/2/h,Math.max(s/2/h,opt.cy));
+const c=ctx('photo',{willReadFrequently:true});c.fillStyle='#fff';c.fillRect(0,0,S,S);c.imageSmoothingQuality='high';c.drawImage(img,opt.cx*w-s/2,opt.cy*h-s/2,s,s,0,0,S,S);
+const d=c.getImageData(0,0,S,S).data;let mv;
+if(maskC&&opt.whole){const k=canvas(S,S),z=k.getContext('2d',{willReadFrequently:true}),put=()=>z.drawImage(maskC,(opt.cx*w-s/2)/w*mask.w,(opt.cy*h-s/2)/h*mask.h,s/w*mask.w,s/h*mask.h,0,0,S,S);put();
+const A=z.getImageData(0,0,S,S).data;mv=Float32Array.from({length:S*S},(_,i)=>1-A[i*4+3]/255);
+z.fillStyle='rgba(25,5,30,.72)';z.globalCompositeOperation='source-out';z.fillRect(0,0,S,S);c.drawImage(k,0,0)}
+made=build(d,S,opt.n,{detail:+$('detail').value,dark:+$('dark').value,inv:opt.inv,whole:opt.whole,mask:mv});
+const p=ctx('prev'),u=S/opt.n;p.fillStyle='#fff';p.fillRect(0,0,S,S);const col=colors(made);made.g.forEach((x,i)=>{if(!x)return;const X=i%opt.n*u,Y=(i/opt.n|0)*u;p.fillStyle='#2a0f2b';p.fillRect(X,Y,u,u);p.fillStyle=col[i];p.fillRect(X+1,Y+1,u-2,u-2)});
+const f=made.g.reduce((a,b)=>a+b,0)/made.g.length;made.ok=f>.08&&f<.92;
+$('info').textContent=made.ok?`Así queda. ${gifts(made.g,opt.n).out.length} casillas de regalo`:'Mueve «Cuánto se pinta»';
+$('share').disabled=$('try').disabled=!made.ok;
+$('sizes').innerHTML=[[10,'Fácil'],[15,'Normal'],[20,'Difícil']].map(([n,t])=>`<button data-n="${n}" aria-pressed="${n==opt.n}">${t}</button>`).join('');
+}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),i=new Image();
+i.onload=()=>{img=i;Object.assign(opt,{zoom:1,cx:.5,cy:.5});$('dark').value=0;setMask(null);
+const W=i.naturalWidth,H=i.naturalHeight,k=Math.min(1,768/Math.max(W,H));shot=canvas(Math.round(W*k),Math.round(H*k));shot.getContext('2d').drawImage(i,0,0,shot.width,shot.height);render();if(seg)return auto();loadSeg();
+// Acerca la foto sola hasta que la figura llena el cuadro.
+const b=box(ctx('photo').getImageData(0,0,S,S).data,S);if(b){const{w,h,s}=size();opt.cx+=(b.x-.5)*s/w;opt.cy+=(b.y-.5)*s/h;opt.zoom=Math.min(5,1/b.side)}
+$('zoom').value=opt.zoom;redraw()};
+i.onerror=()=>toast('No puedo abrir esa imagen. Prueba con un JPG o una captura');i.src=u;e.target.value=''};
+$('sizes').onclick=e=>{const b=e.target.closest('button');if(b){opt.n=+b.dataset.n;redraw()}};
+$('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;opt.whole=!!b.dataset.w;for(const x of $('modes').children)x.setAttribute('aria-pressed',x==b);$('detailBox').hidden=opt.whole;redraw()};
+$('zoom').oninput=e=>{opt.zoom=+e.target.value;redraw()};$('dark').oninput=$('detail').oninput=redraw;
+$('inv').onclick=()=>{opt.inv=!opt.inv;$('inv').setAttribute('aria-pressed',opt.inv);redraw()};
+let drag,tap;$('photo').onpointerdown=e=>{drag=[e.clientX,e.clientY];tap=drag;$('photo').setPointerCapture(e.pointerId)};
+$('photo').onpointermove=e=>{if(!drag)return;if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])<8)return;tap=null;const{w,h,s}=size(),k=s/$('photo').clientWidth;opt.cx-=(e.clientX-drag[0])*k/w;opt.cy-=(e.clientY-drag[1])*k/h;drag=[e.clientX,e.clientY];redraw()};
+$('photo').onpointerup=e=>{if(tap){const b=$('photo').getBoundingClientRect(),{w,h,s}=size();touch(opt.cx+((e.clientX-b.left)/b.width-.5)*s/w,opt.cy+((e.clientY-b.top)/b.height-.5)*s/h)}drag=tap=null};
+$('photo').onpointercancel=()=>drag=tap=null;
+const current=()=>{render();return{...made,name:$('name').value.trim().replace(/\n/g,' '),note:$('note').value.trim()}};
+
+// --- Compartir: en su propia web, el enlace lleva el puzle dentro ---
+const web=window.top===window&&/^http/.test(location.protocol);
+$('share').textContent=web?'Compartir puzle':'Copiar código del puzle';
+$('share').onclick=async()=>{const c=encode(current()),u=location.href.split('#')[0]+'#'+c;
+try{if(web&&navigator.share)return await navigator.share({text:'¿Adivinas quién es?',url:u});await navigator.clipboard.writeText(web?u:c);toast(web?'Enlace copiado. ¡Pégalo en WhatsApp!':'Código copiado')}
+catch(e){if(e.name!='AbortError'){$('code').value=web?u:c;$('code').select();toast('Cópialo del recuadro de abajo')}}};
+$('try').onclick=()=>{load(current());show('play')};
+$('open').onclick=()=>{const p=decode($('code').value);if(!p)return toast('Ese código no es válido. Cópialo entero');$('code').value='';load(p);show('play')};
+
+// --- Tutorial: un corazón de 5×5, fila a fila ---
+const HEART=[0,1,0,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1,1,0,0,0,1,0,0];
+const TUT={n:5,tut:true,g:HEART,name:'un corazón',note:'Eso es todo: cada número dice cuántas casillas se pintan seguidas. Al terminar aparece el dibujo.',tones:Array.from({length:TON*TON},(_,i)=>HEART[((i/TON|0)*5/TON|0)*5+(i%TON*5/TON|0)]?0:1),pal:[230,40,70,255,243,248]};
+const STEPS=[[1,'Mira el 5 amarillo: hay que pintar 5 casillas. Toca las que brillan.'],[2,'Otro 5. Lo mismo: pinta las 5.'],[3,'Ahora un 3: pinta 3 casillas seguidas.'],[4,'Un 1: pinta solo una.'],[0,'«1 1» es una casilla, un hueco y otra casilla. ¡Las últimas!']].map(([y,t])=>({y,t,cells:HEART.map((x,i)=>x&&(i/5|0)==y?i:-1).filter(i=>i>=0)}));
+let step,after;
+const teach=(p,m)=>{after=[p,m];load(TUT)};
+const leave=()=>{try{localStorage.setItem('adivina-tut','1')}catch{}load(...after);board()};
+
+// --- Juego ---
+function show(v){$('play').hidden=v!='play';$('make').hidden=v!='make';$('tabPlay').setAttribute('aria-pressed',v=='play');$('tabMake').setAttribute('aria-pressed',v=='make');if(v=='play')board();else redraw();scrollTo(0,0)}
+function load(p,m){P=p;st=gifts(p.g,p.n);st.col=colors(p);marks=Array(p.n*p.n).fill(0);st.out.forEach(i=>marks[i]=p.g[i]?1:2);if(m?.length==marks.length)marks=m;hist=[];done=false;cur=0;t0=Date.now();
+$('game').hidden=false;$('win').hidden=true;$('tools').hidden=!!p.tut;$('skip').hidden=!p.tut;$('intro').classList.toggle('big',!!p.tut);if(p.tut)mode=1;$('intro').textContent=p.demo?'Los números dicen cuántas casillas seguidas se pintan. ¿Qué dibujo sale?':'Alguien se esconde aquí. Resuélvelo para descubrirlo.'}
+const line=i=>Array.from({length:P.n},(_,j)=>+(marks[i<P.n?i*P.n+j:j*P.n+i-P.n]==1));
+function board(){
+if(done)return;const n=P.n,w=$('play').clientWidth-32,mr=Math.max(1,...st.R.map(c=>c.length)),mc=Math.max(1,...st.C.map(c=>c.length));
+let fs=n<=10?15:n==15?12:11,cw=mr*(fs*1.05+1)+7;const u=Math.max(11,Math.min(n==5?52:34,Math.floor((w-cw-2)/n))),B=$('board');fs=Math.min(fs,u);
+B.style.gridTemplateColumns=`${cw}px repeat(${n},${u}px)`;B.style.gridTemplateRows=`${mc*(fs+1)+8}px repeat(${n},${u}px)`;B.style.fontSize=fs+'px';
+const nums=c=>(c.length?c:[0]).map(x=>`<span>${x}</span>`).join('');
+let h='<div></div>'+st.C.map((c,i)=>`<div class="cc" id="c${i+n}">${nums(c)}</div>`).join('');
+for(let y=0;y<n;y++){h+=`<div class="cr" id="c${y}">${nums(st.R[y])}</div>`;for(let x=0;x<n;x++)h+=`<button data-i="${y*n+x}" class="${x%5==4?'r5 ':''}${y%5==4?'b5 ':''}${y?'':'t '}${x?'':'l'}"></button>`}
+B.innerHTML=h;paint()}
+const cells=()=>$('board').querySelectorAll('button');
+function paint(){
+const n=P.n;step=P.tut&&STEPS.find(s=>s.cells.some(i=>!marks[i]));
+if(step)$('intro').textContent=step.t;
+// Fila o columna terminada: sus huecos se marcan solos.
+if(!P.tut)for(let i=0;i<2*n;i++){const L=Array.from({length:n},(_,j)=>i<n?i*n+j:j*n+i-n);if(L.every(k=>!P.g[k]||marks[k]==1))L.forEach(k=>marks[k]||=2)}
+cells().forEach((b,i)=>{const gift=st.out.includes(i),m=marks[i],c=b.classList;c.toggle('on',m==1);c.toggle('no',m==2);c.toggle('go',!!step&&!m&&step.cells.includes(i));c.toggle('gift',gift&&m==1);c.toggle('giftno',gift&&m==2);b.style.background=m==1?st.col[i]:'';b.tabIndex=i==cur?0:-1;b.ariaLabel=`Fila ${(i/P.n|0)+1}, columna ${i%P.n+1}: ${['sin marcar','pintada','descartada'][m]}`});
+for(let i=0;i<2*P.n;i++)$('c'+i).classList.toggle('now',!!step&&step.y==i),$('c'+i).classList.toggle('ok',clues(line(i)).join()==(i<P.n?st.R[i]:st.C[i-P.n]).join());
+$('pen').setAttribute('aria-pressed',mode==1);$('dot').setAttribute('aria-pressed',mode==2);$('undo').disabled=!hist.length;
+if(!P.tut)try{localStorage.setItem('adivina',JSON.stringify({c:P.demo?'':encode(P),m:marks}))}catch{}
+if(P.g.every((x,i)=>x==(marks[i]==1)))win()}
+function win(){done=true;$('toast').hidden=true;const s=Math.round((Date.now()-t0)/1000);$('game').hidden=true;$('win').hidden=false;
+$('ans').textContent=P.name?`¡Es ${P.name}!`:'¡Resuelto!';$('msg').textContent=P.note;$('msg').hidden=!P.note;for(const[i,h]of[['next',!P.tut],['mine',P.tut],['again',P.tut],['time',P.tut]])$(i).hidden=!!h;$('time').textContent=`Lo has resuelto en ${s<60?s+' s':(s/60|0)+' min '+s%60+' s'}.`;
+const c=ctx("pic"),u=480/TON;P.tones.forEach((t,i)=>{c.fillStyle=rgb(P,t);c.fillRect(i%TON*u,(i/TON|0)*u,u,u)});if(!P.tut)try{localStorage.removeItem('adivina')}catch{}}
+const push=()=>{hist.push(marks.slice());if(hist.length>200)hist.shift()};
+let to=null;
+// Pintar donde no va se avisa al momento y deja un punto.
+function set(i,v){if(P.tut&&(v!=1||!step?.cells.includes(i)))return;if(v==1&&!P.g[i]){marks[i]=2;to=null;toast('Ahí no va. Le he puesto un punto')}else marks[i]=v;paint()}
+const at=e=>{const r=cells()[0].getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width),y=Math.floor((e.clientY-r.top)/r.height);return x>=0&&y>=0&&x<P.n&&y<P.n?y*P.n+x:-1};
+const put=i=>{if(i>=0&&!st.out.includes(i)&&marks[i]!=to&&(to==0||marks[i]==0||i==cur))set(i,to)};
+$('board').onpointerdown=e=>{const i=at(e);if(i<0||st.out.includes(i))return;if(P.tut&&!marks[i]&&!step.cells.includes(i))return toast('Toca las casillas amarillas');const m=e.button==2?2:mode;push();cur=i;to=marks[i]==m?0:m;$('board').setPointerCapture(e.pointerId);put(i)};
+$('board').onpointermove=e=>{if(to!==null&&!done)put(at(e))};$('board').onpointerup=$('board').onpointercancel=()=>to=null;$('board').oncontextmenu=e=>e.preventDefault();
+$('board').onkeydown=e=>{const n=P.n,d={ArrowLeft:cur%n?-1:0,ArrowRight:cur%n<n-1?1:0,ArrowUp:cur>=n?-n:0,ArrowDown:cur<n*n-n?n:0}[e.key];
+if(d!==undefined)cur+=d;else if(' xX'.includes(e.key)||e.key=='Enter'){if(st.out.includes(cur))return;const m=/x/i.test(e.key)?2:mode;push();set(cur,marks[cur]==m?0:m)}else return;e.preventDefault();if(!done)paint();if(!done)cells()[cur].focus()};
+$('pen').onclick=()=>{mode=1;paint()};$('dot').onclick=()=>{mode=2;paint()};
+$('undo').onclick=()=>{if(hist.length){marks=hist.pop();paint()}};
+$('clear').onclick=()=>{push();marks=marks.map((x,i)=>st.out.includes(i)?x:0);paint()};
+$('hint').onclick=()=>{const bad=[];P.g.forEach((x,i)=>{if(marks[i]&&(marks[i]==1)!=x)bad.unshift(i);else if(!marks[i]&&x)bad.push(i)});if(!bad.length)return;const wrong=marks[bad[0]],i=wrong?bad[0]:bad[Math.random()*bad.length|0];push();marks[i]=P.g[i]?1:2;cur=i;toast(wrong?'Había un error: corregido':'Casilla pintada');paint()};
+$('teach').onclick=()=>{teach(P,marks);board()};$('skip').onclick=$('next').onclick=leave;
+$('again').onclick=()=>{load(P);board()};$('mine').onclick=$('tabMake').onclick=()=>{show('make');loadSeg()};$('tabPlay').onclick=()=>show('play');
+const ro=new ResizeObserver(()=>{if(!$('play').hidden)board()});
+
+function start(d){
+render();const sample={...made,n:10,demo:true,name:'un gato',note:'Ahora haz uno con tu foto y mándaselo a alguien.'};
+Object.assign(sample,build(ctx('photo').getImageData(0,0,S,S).data,S,10,{detail:0,dark:0,inv:false,whole:true}));
+let s=d;if(!s)try{s=JSON.parse(localStorage.getItem('adivina'))}catch{}
+const link=decode(location.hash),saved=s&&(s.c?decode(s.c):sample);
+const go=link?[link,saved&&encode(link)==s.c?s.m:null]:saved?[saved,s.m]:[sample];
+let seen=s;try{seen||=localStorage.getItem('adivina-tut')}catch{}
+if(seen)load(...go);else teach(...go);
+show('play');ro.observe($('play'))}
+addEventListener('hashchange',()=>{const p=decode(location.hash);if(p){load(p);show('play')}});
+const h=window.claude?.hot;h?.snapshot?.(()=>P.tut?null:{c:P.demo?'':encode(P),m:marks});
+h?.ready?h.ready(d=>start(d?.m?d:null)):start(h?.data?.m?h.data:null);
+}</script></body></html>
