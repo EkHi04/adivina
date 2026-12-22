@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Adivina la foto</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="logo.png">
+<meta property="og:image" content="https://ekhi04.github.io/adivina/logo.png">
 <meta name="claude:search" content="Juego que convierte una foto en un nonograma, un puzle de cuadrícula con pistas de números. Se sube una foto, se ajusta el encuadre, se añade un mensaje secreto y se comparte con un código. Al resolverlo aparece la imagen. También llamado picross, hanjie o griddler.">
 <meta name="description" content="Resuelve el puzle y descubre quién se esconde en la foto.">
 <meta property="og:title" content="¿Adivinas quién es?">
@@ -82,6 +84,7 @@ textarea{resize:none;height:76px}
 </section>
 
 <section class="card" id="codeBox"><label>¿Te han pasado un código?<input type="text" id="code" autocomplete="off" placeholder="Pégalo aquí"></label><button id="open">Abrir puzle</button></section>
+<p style="display:flex;align-items:center;justify-content:center;gap:.5em;opacity:.8;font-size:.9em"><img src="logo.svg" alt="" width="28" height="28" style="border-radius:6px">Hecho por Ewixgames</p>
 </main>
 <div id="toast" role="status" hidden></div>
 <script>{
